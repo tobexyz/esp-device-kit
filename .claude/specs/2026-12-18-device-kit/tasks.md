@@ -2,10 +2,10 @@
 
 Rules: tests first for what can be pure; the firmware is built only by CI (the sandbox cannot reach the PlatformIO registry); feature branches; no pull request unless asked; commit messages without trailers; the owner tags.
 
-- [ ] D1. Skeleton: `library.json`, `src/`, CMake host tests, CI (host tests; and `pio run` of a minimal example env).
-- [ ] D2. Move `tone` and `volume_curve` with their tests (`test_tone`); `esp-speaker` takes them from the kit.
-- [ ] D3. Move `event_log`, `board` (+ `board_yb_esp32_s3_dac`), `audio_out` with `setControls` (the speaker applies its settings through it).
-- [ ] D4. Move `speaker_sink` with the observer interface; the speaker sets the observer to its settings.
+- [x] D1. Skeleton: `library.json`, `src/`, CMake host tests, CI (host tests only; the Arduino code is built by the CI of the firmwares).
+- [x] D2. Move `tone` and `volume_curve` with their tests (`test_tone`); `esp-speaker` takes them from the kit.
+- [x] D3. Moved `event_log`, `board` (+ `board_yb_esp32_s3_dac`), `audio_out` with `setControls` (the speaker applies its settings through it); namespace of `tone` and `volume_curve` is `kit` now. Built by the CI of esp-speaker (branch `feat/use-device-kit`).
+- [x] D4. Move `speaker_sink` with the observer interface; the speaker sets the observer to its settings.
 - [ ] D5. `Config`/`Hooks`, `store` (generic), `wifi_manager` (hooks for the name, `busy`, the mDNS services).
 - [ ] D6. `web_core` (generic routes, auth, button, update) and the page parts with `sendPage`; the host test that compares the assembled page of the speaker with the old one.
 - [ ] D7. `esp-speaker` on the kit (a branch off `feat/sendspin-speaker`; the files that moved are removed), CI green.

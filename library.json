@@ -1,12 +1,21 @@
 {
   "name": "esp-device-kit",
   "version": "0.1.0",
-  "description": "The parts that the ESP32 firmwares of a Sendspin speaker and a Sendspin server have in common: Wi-Fi with a setup portal and roaming, the web server and its page, the settings store, the event log, the board and the audio output.",
+  "description": "The parts that the ESP32 firmwares of a Sendspin speaker and a Sendspin server have in common: the board and the audio output with its sink, the test tone, the volume curve, the event log (later Wi-Fi with a setup portal, the web server and its page, the settings store).",
   "keywords": "esp32, audio, wifi, captive portal, sendspin",
-  "repository": { "type": "git", "url": "https://github.com/tobexyz/esp-device-kit.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tobexyz/esp-device-kit.git"
+  },
   "license": "GPL-3.0-or-later",
   "frameworks": "arduino",
   "platforms": "espressif32",
-  "dependencies": [{ "name": "esp-sendspin-core", "version": "https://github.com/tobexyz/esp-sendspin-core.git#v1.0.0" }],
-  "build": { "flags": "-std=gnu++17" }
+  "dependencies": [
+    {
+      "name": "esp-sendspin-core"
+    }
+  ],
+  "build": {
+    "flags": "-std=gnu++17"
+  }
 }
