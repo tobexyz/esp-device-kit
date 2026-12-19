@@ -20,6 +20,7 @@ struct Hooks {
     std::function<void()> resetSettings;      // the factory reset: the product forgets its settings (the kit erases the network and the keys of Config::resetKeys)
     std::function<bool()> busy;               // a stream runs: no search for a better access point (a move cuts the connection)
     std::function<void()> onMdnsStarted;      // mDNS is up (the kit has added the web server): the product adds its services
+    std::function<void()> pairingChanged;     // a pairing record was removed or the pairing PSK renewed on the page: the product ends a connection that relied on it
     std::function<void()> onNetworkReady;     // the device is on a network or on its setup network: the product starts its servers (called again when it changes)
 };
 

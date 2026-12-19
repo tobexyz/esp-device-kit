@@ -6,6 +6,7 @@
 
 #include "board.h"
 #include "kit_config.h"
+#include "pairing.h"
 #include "store.h"
 #include "wifi_manager.h"
 
@@ -107,6 +108,45 @@ void handleReset() {
     restartSoon();
 }
 
+// ---- pairing (devices that are Sendspin clients)
+
+void handlePairingGet() {
+    if (!authorized()) return;
+    sp::Json j = sp::Json::object();
+    j.set("token", sp::Json::string(kit::pairing::token().c_str()));
+    sp::Json list = sp::Json::array();
+    for (const sp::PairingRecord& r : kit::pairing::records().all()) {
+        sp::Json o = sp::Json::object();
+        o.set("id", sp::Json::string(r.peerId));
+        o.set("name", sp::Json::string(r.name));
+        list.push(o);
+    }
+    j.set("records", list);
+    sendJson(200, j);
+}
+
+void handlePairingRemove() {
+    if (!authorized()) return;
+    sp::Json body;
+    if (!readBody(body) || !body.isObject()) return sendError(400, "the body is not a JSON object");
+    const sp::Json* id = body.get("id");
+    if (id == nullptr || !id->isString() || !kit::pairing::records().remove(id->asString())) return sendError(404, "no such pairing");
+    kit::pairing::saveRecords();
+    if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
+    sp::Json j = sp::Json::object();
+    j.set("ok", sp::Json::boolean(true));
+    sendJson(200, j);
+}
+
+void handlePairingRegenerate() {
+    if (!authorized()) return;
+    kit::pairing::regenerate();
+    if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
+    sp::Json j = sp::Json::object();
+    j.set("ok", sp::Json::boolean(true));
+    sendJson(200, j);
+}
+
 void handleUpdateDone() {
     if (!authorized()) return;
     bool ok = !Update.hasError();
@@ -178,6 +218,11 @@ void begin(const kit::PageParts& page) {
     gServer.on("/api/reboot", HTTP_POST, handleReboot);
     gServer.on("/api/reset", HTTP_POST, handleReset);
     gServer.on("/api/update", HTTP_POST, handleUpdateDone, handleUpdateData);
+    if (page.pairing) {
+        gServer.on("/api/pairing", HTTP_GET, handlePairingGet);
+        gServer.on("/api/pairing/remove", HTTP_POST, handlePairingRemove);
+        gServer.on("/api/pairing/regenerate", HTTP_POST, handlePairingRegenerate);
+    }
     // the probes of the operating systems for a captive portal
     for (const char* path : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html", "/connecttest.txt", "/ncsi.txt", "/redirect",
                              "/canonical.html", "/success.txt", "/fwlink"}) {

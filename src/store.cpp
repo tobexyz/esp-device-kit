@@ -59,6 +59,7 @@ void factoryReset() {
     if (!p.begin(kit::config().storeNamespace, false)) return;
     p.remove("ssid");
     p.remove("pass");
+    p.remove("pairrec");  // the pairing records go with a factory reset; the identity and the pairing PSK are provisioned and stay
     const char* const* keys = kit::config().resetKeys;
     for (int i = 0; keys != nullptr && keys[i] != nullptr; i++) p.remove(keys[i]);
     p.end();

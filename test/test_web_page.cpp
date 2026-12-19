@@ -54,3 +54,21 @@ TEST(page_has_each_shared_part_once) {
     CHECK_EQ(count(page, "<script>"), (size_t)1);
     CHECK_EQ(count(page, "</html>"), (size_t)1);
 }
+
+TEST(page_has_the_pairing_card_and_script_only_for_a_sendspin_client) {
+    std::string plain = kit::assemblePage(kSample);
+    CHECK(plain.find("id=\"pairCard\"") == std::string::npos);
+    CHECK(plain.find("loadPairing") == std::string::npos);
+    kit::PageParts withPairing = kSample;
+    withPairing.pairing = true;
+    std::string page = kit::assemblePage(withPairing);
+    size_t device = page.find("DEVICE"), card = page.find("id=\"pairCard\""), maintenance = page.find("<h2>Maintenance</h2>");
+    size_t common = page.find("const $=id=>document.getElementById(id);"), script = page.find("async function loadPairing"), mine = page.find("let mine=1;");
+    CHECK(device < card && card < maintenance);        // the card sits in the System tab between the product's Device card and Maintenance
+    CHECK(common < script && script < mine);           // after the common helpers, before the product's script
+    CHECK_EQ(count(page, "id=\"pairCard\""), (size_t)1);
+    // the routes the script calls
+    CHECK(page.find("/api/pairing'") != std::string::npos);
+    CHECK(page.find("/api/pairing/remove") != std::string::npos);
+    CHECK(page.find("/api/pairing/regenerate") != std::string::npos);
+}
