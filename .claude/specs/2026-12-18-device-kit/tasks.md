@@ -6,7 +6,7 @@ Rules: tests first for what can be pure; the firmware is built only by CI (the s
 - [x] D2. Move `tone` and `volume_curve` with their tests (`test_tone`); `esp-speaker` takes them from the kit.
 - [x] D3. Moved `event_log`, `board` (+ `board_yb_esp32_s3_dac`), `audio_out` with `setControls` (the speaker applies its settings through it); namespace of `tone` and `volume_curve` is `kit` now. Built by the CI of esp-speaker (branch `feat/use-device-kit`).
 - [x] D4. Move `speaker_sink` with the observer interface; the speaker sets the observer to its settings.
-- [ ] D5. `Config`/`Hooks`, `store` (generic), `wifi_manager` (hooks for the name, `busy`, the mDNS services).
+- [x] D5. `Config`/`Hooks` (`kit_config.h`; hooks: `deviceName`, `busy`, `onMdnsStarted`, `onNetworkReady`), `store` (Wi-Fi, identity, `getString`/`putString`, `factoryReset` with the product's `resetKeys`), `wifi_manager`; the pure rules (`wifi_rules`: host name, setup network name, weak signal, worth moving) have host tests. Built by the CI of esp-speaker (`feat/use-device-kit`).
 - [ ] D6. `web_core` (generic routes, auth, button, update) and the page parts with `sendPage`; the host test that compares the assembled page of the speaker with the old one.
 - [ ] D7. `esp-speaker` on the kit (a branch off `feat/sendspin-speaker`; the files that moved are removed), CI green.
 - [ ] D8. README (how a product uses the kit, the pinned core tag), docs of the hooks, `THIRD_PARTY_NOTICES.md` (the DAC library the board uses is a dependency of the kit: say so).
