@@ -10,7 +10,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 
-add_library(kit_pure STATIC ${CMAKE_SOURCE_DIR}/src/tone.cpp ${CMAKE_SOURCE_DIR}/src/volume_curve.cpp ${CMAKE_SOURCE_DIR}/src/wifi_rules.cpp)
+add_library(kit_pure STATIC ${CMAKE_SOURCE_DIR}/src/tone.cpp ${CMAKE_SOURCE_DIR}/src/volume_curve.cpp ${CMAKE_SOURCE_DIR}/src/wifi_rules.cpp ${CMAKE_SOURCE_DIR}/src/web_page.cpp)
 target_include_directories(kit_pure PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 file(GLOB TEST_SRC ${CMAKE_SOURCE_DIR}/test/*.cpp)

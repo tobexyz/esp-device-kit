@@ -10,8 +10,8 @@ The parts that the ESP32 firmwares of the sister projects have in common, so tha
 Used by [esp-speaker](https://github.com/tobexyz/esp-speaker) and [esp-multiroom-server](https://github.com/tobexyz/esp-multiroom-server); the protocol comes from
 [esp-sendspin-core](https://github.com/tobexyz/esp-sendspin-core).
 
-> **Status.** Under construction. Moved from esp-speaker so far: the test tone, the volume curve, the event log, the board (YB-ESP32-S3-DAC), the audio output with its sink, the settings store and Wi-Fi
-> (steps 1 to 3 of `.claude/specs/2026-12-18-device-kit/design.md`). The web server and its page follow.
+> **Status.** Under construction. Moved from esp-speaker so far: the test tone, the volume curve, the event log, the board (YB-ESP32-S3-DAC), the audio output with its sink, the settings store, Wi-Fi, and the web server with its page
+> (steps 1 to 4 of `.claude/specs/2026-12-18-device-kit/design.md`).
 
 ## Use
 
@@ -23,7 +23,7 @@ DAC library `https://github.com/yellobyte/TLV320DAC3101.git` in its own `lib_dep
 ```
 cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure
 ```
-Only the plain C++ parts (the test tone, the volume curve, the rules of the Wi-Fi manager) are tested on the computer; the code that needs the Arduino core is built by the CI of the firmwares that use the kit.
+Only the plain C++ parts (the test tone, the volume curve, the rules of the Wi-Fi manager, the assembly of the page) are tested on the computer; the code that needs the Arduino core is built by the CI of the firmwares that use the kit.
 
 ## License
 

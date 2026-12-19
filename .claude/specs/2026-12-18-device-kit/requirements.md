@@ -24,6 +24,6 @@ The visualizer (`esp-musicvisualizer`) has its own copy of the Wi-Fi and web cod
 ## Acceptance criteria
 
 - **A1.** `esp-speaker` on the kit builds in CI and its host tests pass; the files that moved are gone from its `src/`.
-- **A2.** The pages of the speaker are byte-for-byte what they were, except for the one string that names the product (checked by comparing the assembled page with the old one in a host test).
+- **A2.** The page of the speaker is what it was: byte for byte up to and after the script; the script has the same lines, the common ones first, and one line split in two (checked by a host test of esp-speaker against the old page as a fixture).
 - **A3.** The owner's two boards play in sync as before, and the Wi-Fi roaming and the setup portal work (device checks, listed in `tasks.md`).
 - **A4.** `esp-multiroom-server` uses the kit for Wi-Fi, web and store, and for the local output as a member of its group, without a copy of any of these files.
