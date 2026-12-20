@@ -6,7 +6,7 @@
 
 #include "board.h"
 #include "kit_config.h"
-#include "pairing.h"
+#include "mini_json.h"
 #include "store.h"
 #include "wifi_manager.h"
 
@@ -36,6 +36,8 @@ void probe() {
     }
 }
 
+void ok() { sendJson(200, kit::json::Object().boolean("ok", true).dump()); }
+
 void handleRoot() {
     if (wifi_manager::accessPointActive() && gServer.hostHeader() != wifi_manager::ip() && gServer.hostHeader().indexOf(".local") < 0) {
         redirectToPortal();
@@ -56,45 +58,29 @@ void handleWifiScan() {
     int rssis[24];
     bool secured[24];
     int n = wifi_manager::scan(ssids, rssis, secured, 24);
-    sp::Json j = sp::Json::object();
-    if (n < 0) {
-        j.set("scanning", sp::Json::boolean(true));
-        return sendJson(200, j);
-    }
-    j.set("scanning", sp::Json::boolean(false));
-    sp::Json list = sp::Json::array();
-    for (int i = 0; i < n; i++) {
-        sp::Json o = sp::Json::object();
-        o.set("ssid", sp::Json::string(ssids[i].c_str()));
-        o.set("rssi", sp::Json::integer(rssis[i]));
-        o.set("secured", sp::Json::boolean(secured[i]));
-        list.push(o);
-    }
-    j.set("networks", list);
-    sendJson(200, j);
+    if (n < 0) return sendJson(200, kit::json::Object().boolean("scanning", true).dump());
+    std::vector<std::string> list;
+    for (int i = 0; i < n; i++) list.push_back(kit::json::Object().str("ssid", ssids[i].c_str()).num("rssi", rssis[i]).boolean("secured", secured[i]).dump());
+    sendJson(200, kit::json::Object().boolean("scanning", false).raw("networks", kit::json::array(list)).dump());
 }
 
 void handleWifiSave() {
     if (!authorized()) return;
-    sp::Json body;
-    if (!readBody(body) || !body.isObject()) return sendError(400, "the body is not a JSON object");
-    const sp::Json* ssid = body.get("ssid");
-    const sp::Json* pass = body.get("password");
-    if (ssid == nullptr || !ssid->isString() || ssid->asString().empty() || ssid->asString().size() > 32) return sendError(400, "the network name must have 1 to 32 bytes");
-    std::string p = pass != nullptr && pass->isString() ? pass->asString() : "";
+    std::string body;
+    kit::json::Flat f;
+    if (!readBody(body) || !f.parse(body)) return sendError(400, "the body is not a JSON object");
+    std::string ssid, p;
+    if (!f.getString("ssid", ssid) || ssid.empty() || ssid.size() > 32) return sendError(400, "the network name must have 1 to 32 bytes");
+    f.getString("password", p);
     if (!p.empty() && (p.size() < 8 || p.size() > 63)) return sendError(400, "the password must have 8 to 63 characters (or none for an open network)");
-    store::saveWifi(ssid->asString().c_str(), p.c_str());
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(true));
-    sendJson(200, j);
+    store::saveWifi(ssid.c_str(), p.c_str());
+    ok();
     restartSoon();
 }
 
 void handleReboot() {
     if (!authorized()) return;
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(true));
-    sendJson(200, j);
+    ok();
     restartSoon();
 }
 
@@ -102,72 +88,16 @@ void handleReset() {
     if (!authorized()) return;
     if (kit::hooks().resetSettings) kit::hooks().resetSettings();
     store::factoryReset();
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(true));
-    sendJson(200, j);
+    ok();
     restartSoon();
 }
 
-// ---- pairing (devices that are Sendspin clients)
-
-void handlePairingGet() {
-    if (!authorized()) return;
-    sp::Json j = sp::Json::object();
-    j.set("token", sp::Json::string(kit::pairing::token().c_str()));
-    sp::Json list = sp::Json::array();
-    for (const sp::PairingRecord& r : kit::pairing::records().all()) {
-        sp::Json o = sp::Json::object();
-        o.set("id", sp::Json::string(r.peerId));
-        o.set("name", sp::Json::string(r.name));
-        list.push(o);
-    }
-    j.set("records", list);
-    // code-based pairing: the static code of the device and the state of its pairing window (opened by holding the BOOT button for two seconds)
-    j.set("codeAvailable", sp::Json::boolean(kit::pairing::codeAvailable()));
-    j.set("code", sp::Json::string(kit::pairing::staticCodeGrouped().c_str()));
-    j.set("window", sp::Json::string(kit::pairing::windowState()));
-    j.set("windowLeft", sp::Json::integer((int64_t)kit::pairing::windowSecondsLeft()));
-    sendJson(200, j);
-}
-
-void handlePairingRemove() {
-    if (!authorized()) return;
-    sp::Json body;
-    if (!readBody(body) || !body.isObject()) return sendError(400, "the body is not a JSON object");
-    const sp::Json* id = body.get("id");
-    if (id == nullptr || !id->isString() || !kit::pairing::records().remove(id->asString())) return sendError(404, "no such pairing");
-    kit::pairing::saveRecords();
-    if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(true));
-    sendJson(200, j);
-}
-
-void handlePairingRegenerate() {
-    if (!authorized()) return;
-    kit::pairing::regenerate();
-    if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(true));
-    sendJson(200, j);
-}
-
-void handlePairingNewCode() {
-    if (!authorized()) return;
-    kit::pairing::regenerateCode();
-    if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(true));
-    sendJson(200, j);
-}
 
 void handleUpdateDone() {
     if (!authorized()) return;
-    bool ok = !Update.hasError();
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(ok));
-    sendJson(ok ? 200 : 500, j);
-    if (ok) restartSoon();
+    bool done = !Update.hasError();
+    sendJson(done ? 200 : 500, kit::json::Object().boolean("ok", done).dump());
+    if (done) restartSoon();
 }
 
 void handleUpdateData() {
@@ -205,19 +135,15 @@ bool authorized() {
     return false;
 }
 
-void sendJson(int code, const sp::Json& json) { gServer.send(code, "application/json", json.dump().c_str()); }
+void sendJson(int code, const std::string& json) { gServer.send(code, "application/json", json.c_str()); }
 
-void sendError(int code, const char* text) {
-    sp::Json j = sp::Json::object();
-    j.set("ok", sp::Json::boolean(false));
-    j.set("error", sp::Json::string(text));
-    sendJson(code, j);
-}
+void sendError(int code, const char* text) { sendJson(code, kit::json::Object().boolean("ok", false).str("error", text).dump()); }
 
-bool readBody(sp::Json& out) {
+bool readBody(std::string& out) {
     String body = gServer.arg("plain");
     if (body.length() == 0 || body.length() > 4096) return false;
-    return sp::Json::parse(body.c_str(), body.length(), out);
+    out.assign(body.c_str(), body.length());
+    return true;
 }
 
 void restartSoon() { gRestartAt = millis() + 1200; }
@@ -232,12 +158,6 @@ void begin(const kit::PageParts& page) {
     gServer.on("/api/reboot", HTTP_POST, handleReboot);
     gServer.on("/api/reset", HTTP_POST, handleReset);
     gServer.on("/api/update", HTTP_POST, handleUpdateDone, handleUpdateData);
-    if (page.pairing) {
-        gServer.on("/api/pairing", HTTP_GET, handlePairingGet);
-        gServer.on("/api/pairing/remove", HTTP_POST, handlePairingRemove);
-        gServer.on("/api/pairing/regenerate", HTTP_POST, handlePairingRegenerate);
-        gServer.on("/api/pairing/newcode", HTTP_POST, handlePairingNewCode);
-    }
     // the probes of the operating systems for a captive portal
     for (const char* path : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html", "/connecttest.txt", "/ncsi.txt", "/redirect",
                              "/canonical.html", "/success.txt", "/fwlink"}) {
@@ -251,8 +171,7 @@ void start() { gServer.begin(); }
 void loop() {
     gServer.handleClient();
     if (gRestartAt != 0 && (int32_t)(millis() - gRestartAt) >= 0) ESP.restart();
-    // the BOOT button held for two seconds opens (or cancels) the pairing window; held for 10 seconds it erases the settings and the network (the way back when the web password is lost)
-    if (gButtonPin >= 0 && gPage.pairing) kit::pairing::buttonState(digitalRead(gButtonPin) == LOW, millis());
+    // the BOOT button held for 10 seconds: the settings and the network are erased (the way back when the web password is lost); a shorter hold is told to the product
     if (gButtonPin >= 0 && digitalRead(gButtonPin) == LOW) {
         if (gButtonSince == 0) gButtonSince = millis();
         if (millis() - gButtonSince > 10000) {
@@ -260,8 +179,10 @@ void loop() {
             store::factoryReset();
             ESP.restart();
         }
-    } else {
+    } else if (gButtonSince != 0) {
+        uint32_t held = millis() - gButtonSince;
         gButtonSince = 0;
+        if (kit::hooks().buttonReleased && held >= 50) kit::hooks().buttonReleased(held);  // under 50 ms is a bounce
     }
 }
 

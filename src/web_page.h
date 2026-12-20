@@ -18,7 +18,8 @@ struct PageParts {
     const char* sections;    // the sections of those tabs: <section id="status" class="on">...</section>...
     const char* deviceCard;  // the Device card of the System tab: <div class="card"><h2>Device</h2>...</div>
     const char* script;      // the script of the product; it runs after the common script (api, jget, jpost, msg, kv, $ ...)
-    bool pairing = false;    // the device is a Sendspin client: the System tab gets the Pairing card (the token, the paired servers)
+    const char* systemCards = nullptr;  // more cards of the System tab, after the Device card (a library for a kind of device adds its own, for example the pairing card of a Sendspin client)
+    const char* extraScript = nullptr;  // the script of those cards; it runs after the common script and before the script of the product
 };
 
 struct Chunk {

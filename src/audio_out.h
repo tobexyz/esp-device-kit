@@ -1,4 +1,4 @@
-// The audio output: the I2S bus to the DAC and the task that feeds it with blocks of 240 frames (5 ms). The blocks come from a Source (the Sendspin player) or
+// The audio output: the I2S bus to the DAC and the task that feeds it with blocks of 240 frames (5 ms). The blocks come from a Source (the product's player) or
 // are the test tone. For every block the task says at which local time its first frame will leave the I2S bus, measured from the events of the DMA.
 #pragma once
 #include <Arduino.h>

@@ -1,9 +1,6 @@
 #include "store.h"
 
 #include <Preferences.h>
-#include <esp_system.h>
-
-#include "curve25519.h"
 #include "kit_config.h"
 
 namespace store {
@@ -26,17 +23,27 @@ void saveWifi(const String& ssid, const String& password) {
     p.end();
 }
 
-void loadIdentity(uint8_t priv[32], uint8_t pub[32]) {
+bool getBytes(const char* key, uint8_t* out, size_t len) {
     Preferences p;
-    p.begin(kit::config().storeNamespace, false);
-    if (p.getBytesLength("idkey") == 32) {
-        p.getBytes("idkey", priv, 32);
-    } else {
-        esp_fill_random(priv, 32);
-        p.putBytes("idkey", priv, 32);
-    }
+    if (!p.begin(kit::config().storeNamespace, true)) return false;
+    bool ok = p.getBytesLength(key) == len;
+    if (ok) p.getBytes(key, out, len);
     p.end();
-    sp::x25519Base(pub, priv);
+    return ok;
+}
+
+void putBytes(const char* key, const uint8_t* data, size_t len) {
+    Preferences p;
+    if (!p.begin(kit::config().storeNamespace, false)) return;
+    p.putBytes(key, data, len);
+    p.end();
+}
+
+void remove(const char* key) {
+    Preferences p;
+    if (!p.begin(kit::config().storeNamespace, false)) return;
+    p.remove(key);
+    p.end();
 }
 
 String getString(const char* key, const char* fallback) {
@@ -59,7 +66,6 @@ void factoryReset() {
     if (!p.begin(kit::config().storeNamespace, false)) return;
     p.remove("ssid");
     p.remove("pass");
-    p.remove("pairrec");  // the pairing records go with a factory reset; the identity and the pairing PSK are provisioned and stay
     const char* const* keys = kit::config().resetKeys;
     for (int i = 0; keys != nullptr && keys[i] != nullptr; i++) p.remove(keys[i]);
     p.end();

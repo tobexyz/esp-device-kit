@@ -55,33 +55,20 @@ TEST(page_has_each_shared_part_once) {
     CHECK_EQ(count(page, "</html>"), (size_t)1);
 }
 
-TEST(page_has_the_pairing_card_and_script_only_for_a_sendspin_client) {
-    std::string plain = kit::assemblePage(kSample);
-    CHECK(plain.find("id=\"pairCard\"") == std::string::npos);
-    CHECK(plain.find("loadPairing") == std::string::npos);
-    kit::PageParts withPairing = kSample;
-    withPairing.pairing = true;
-    std::string page = kit::assemblePage(withPairing);
-    size_t device = page.find("DEVICE"), card = page.find("id=\"pairCard\""), maintenance = page.find("<h2>Maintenance</h2>");
-    size_t common = page.find("const $=id=>document.getElementById(id);"), script = page.find("async function loadPairing"), mine = page.find("let mine=1;");
-    CHECK(device < card && card < maintenance);        // the card sits in the System tab between the product's Device card and Maintenance
-    CHECK(common < script && script < mine);           // after the common helpers, before the product's script
-    CHECK_EQ(count(page, "id=\"pairCard\""), (size_t)1);
-    // the routes the script calls
-    CHECK(page.find("/api/pairing'") != std::string::npos);
-    CHECK(page.find("/api/pairing/remove") != std::string::npos);
-    CHECK(page.find("/api/pairing/regenerate") != std::string::npos);
+TEST(page_extra_cards_follow_the_device_card_and_the_extra_script_comes_before_the_product_script) {
+    kit::PageParts parts = kSample;
+    parts.systemCards = " <div class=\"card\"><h2>Extra</h2>EXTRA</div>\n";
+    parts.extraScript = "let extra=1;\n";
+    std::string page = kit::assemblePage(parts);
+    size_t device = page.find("DEVICE"), extra = page.find("EXTRA"), maintenance = page.find("<h2>Maintenance</h2>");
+    size_t common = page.find("const $=id=>document.getElementById(id);"), extraScript = page.find("let extra=1;"), mine = page.find("let mine=1;");
+    CHECK(device < extra && extra < maintenance);
+    CHECK(common < extraScript && extraScript < mine);
 }
 
-TEST(page_pairing_card_shows_the_code_and_the_window_and_offers_a_new_code) {
-    kit::PageParts parts = kSample;
-    parts.pairing = true;
-    std::string page = kit::assemblePage(parts);
-    CHECK(page.find("id=\"pcodev\"") != std::string::npos);
-    CHECK(page.find("id=\"pwin\"") != std::string::npos);
-    CHECK(page.find("/api/pairing/newcode") != std::string::npos);
-    CHECK(page.find("hold the BOOT button for 2 s") != std::string::npos);
-    // the code card is not in the page of a product without pairing
-    std::string plain = kit::assemblePage(kSample);
-    CHECK(plain.find("pcodev") == std::string::npos);
+TEST(page_without_extra_parts_has_none) {
+    std::string page = kit::assemblePage(kSample);
+    CHECK(page.find("EXTRA") == std::string::npos);
+    CHECK(page.find("let extra") == std::string::npos);
+    CHECK(page.find("pairing") == std::string::npos && page.find("Pairing") == std::string::npos);  // the kit knows nothing of Sendspin
 }

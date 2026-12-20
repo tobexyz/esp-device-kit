@@ -11,14 +11,17 @@ struct Wifi {
 Wifi loadWifi();
 void saveWifi(const String& ssid, const String& password);
 
-/// The static key of the device (its identity for the protocol): made from the hardware random number generator on the first start.
-void loadIdentity(uint8_t privateKey[32], uint8_t publicKey[32]);
+/// Bytes of the product (a key, for example) under a key. @return false if there are none of that length
+bool getBytes(const char* key, uint8_t* out, size_t len);
+void putBytes(const char* key, const uint8_t* data, size_t len);
+/// Removes a key of the product.
+void remove(const char* key);
 
 /// A string of the product (its settings, for example) under a key; {@code fallback} when there is none.
 String getString(const char* key, const char* fallback = "");
 void putString(const char* key, const String& value);
 
-/// Erases the Wi-Fi network and the keys of {@code kit::Config::resetKeys} (the identity stays: it is not a setting).
+/// Erases the Wi-Fi network and the keys of {@code kit::Config::resetKeys} (what a product keeps under other keys stays: its identity, for example).
 void factoryReset();
 
 }  // namespace store

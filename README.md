@@ -1,22 +1,30 @@
 # esp-device-kit
 
-The parts that the ESP32 firmwares of the sister projects have in common, so that they are written, fixed and tested once:
+The parts that the ESP32 firmwares have in common, whatever they do, so that they are written, fixed and tested once:
 
 - Wi-Fi with the **setup portal** (an open access point and a captive portal when there is no network) and the **best-AP selection and roaming** between access points of the same SSID,
-- the **web server** with the shared page (Wi-Fi, system, firmware update, factory reset), the password (HTTP Basic), the JSON helpers,
-- the **settings store** (NVS) and the identity key of the device, the **event log**,
-- the **board** interface (the YB-ESP32-S3-DAC with its TLV320DAC3101) and the **audio output** (I2S, a block every 5 ms, test tone, volume curve) with the **sink** (ring buffer in PSRAM and the sync controller).
+- the **web server** with the shared page (Wi-Fi, system, firmware update, factory reset), the password (HTTP Basic), a little JSON for its own routes (`mini_json`),
+- the **settings store** (NVS: strings and bytes under keys of the product) and the **event log**,
+- the **board** interface (the YB-ESP32-S3-DAC with its TLV320DAC3101) and the **audio output** (I2S, a block every 5 ms, test tone, volume curve).
 
-Used by [esp-speaker](https://github.com/tobexyz/esp-speaker) and [esp-multiroom-server](https://github.com/tobexyz/esp-multiroom-server); the protocol comes from
-[esp-sendspin-core](https://github.com/tobexyz/esp-sendspin-core).
+## The layers
 
-> **Status.** Under construction. Moved from esp-speaker so far: the test tone, the volume curve, the event log, the board (YB-ESP32-S3-DAC), the audio output with its sink, the settings store, Wi-Fi, and the web server with its page
-> (steps 1 to 4 of `.claude/specs/2026-12-18-device-kit/design.md`).
+```
+esp-sendspin-core     the protocol (no Arduino): sessions, Noise, pairing, CPace, codecs
+esp-device-kit        this repository: what every firmware needs; it knows nothing of Sendspin
+esp-sendspin-device   builds on both: the identity, the pairing of a client (token, records, static code, window, its page card), the player sink
+a product             esp-multiroom-server, esp-speaker, esp-musicvisualizer; a device that is not about Sendspin uses only this kit
+```
+The kit has no dependency on the core and no Sendspin names; the test `kit_has_no_sendspin_dependency` fails if one comes in. A library for a kind of device extends the kit
+through `PageParts` (`systemCards`, `extraScript`), the hooks of `kit::Hooks` (`buttonReleased`, `resetSettings`), `web_core::server()` and `store`.
+
+Used by [esp-sendspin-device](https://github.com/tobexyz/esp-sendspin-device) and the products.
+
+> **Status.** Under construction (see `.claude/specs/2026-12-18-device-kit/` and, for the layers, `.claude/specs/2026-12-20-layers/` in esp-sendspin-device).
 
 ## Use
 
-PlatformIO (pioarduino platform, Arduino core 3.x): `lib_deps = https://github.com/tobexyz/esp-device-kit.git#<tag>`. A product also lists `esp-sendspin-core` (the tag the kit was built with, `v1.0.0`) and the
-DAC library `https://github.com/yellobyte/TLV320DAC3101.git` in its own `lib_deps`: the kit names them, PlatformIO takes them from the product's list.
+PlatformIO (pioarduino platform, Arduino core 3.x): `lib_deps = https://github.com/tobexyz/esp-device-kit.git#<tag>`. A product also lists the DAC library `https://github.com/yellobyte/TLV320DAC3101.git` in its own `lib_deps`: the kit names them, PlatformIO takes them from the product's list.
 
 ## Tests
 

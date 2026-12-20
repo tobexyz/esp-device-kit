@@ -1,5 +1,5 @@
 // What differs between the boards: the pins of the I2S bus, the DAC behind it, how the outputs are switched and the volume is set.
-// Everything else (network, web UI, Sendspin, synchronisation) is the same on every board. A new board is a new file that implements Board and a line in board::current().
+// Everything else (network, web UI, the firmware around it) is the same on every board. A new board is a new file that implements Board and a line in board::current().
 #pragma once
 #include <Arduino.h>
 #include <stdint.h>

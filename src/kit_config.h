@@ -1,5 +1,6 @@
 // What differs between the products that use the kit (the names) and what a product adds (hooks). A product calls kit::begin() first in setup(), before anything else of the kit.
 #pragma once
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -20,7 +21,7 @@ struct Hooks {
     std::function<void()> resetSettings;      // the factory reset: the product forgets its settings (the kit erases the network and the keys of Config::resetKeys)
     std::function<bool()> busy;               // a stream runs: no search for a better access point (a move cuts the connection)
     std::function<void()> onMdnsStarted;      // mDNS is up (the kit has added the web server): the product adds its services
-    std::function<void()> pairingChanged;     // a pairing record was removed or the pairing PSK renewed on the page: the product ends a connection that relied on it
+    std::function<void(uint32_t)> buttonReleased;  // the BOOT button was released after being held for that many milliseconds (not called when the hold ended in the factory reset)
     std::function<void()> onNetworkReady;     // the device is on a network or on its setup network: the product starts its servers (called again when it changes)
 };
 
