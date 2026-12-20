@@ -72,3 +72,16 @@ TEST(page_has_the_pairing_card_and_script_only_for_a_sendspin_client) {
     CHECK(page.find("/api/pairing/remove") != std::string::npos);
     CHECK(page.find("/api/pairing/regenerate") != std::string::npos);
 }
+
+TEST(page_pairing_card_shows_the_code_and_the_window_and_offers_a_new_code) {
+    kit::PageParts parts = kSample;
+    parts.pairing = true;
+    std::string page = kit::assemblePage(parts);
+    CHECK(page.find("id=\"pcodev\"") != std::string::npos);
+    CHECK(page.find("id=\"pwin\"") != std::string::npos);
+    CHECK(page.find("/api/pairing/newcode") != std::string::npos);
+    CHECK(page.find("hold the BOOT button for 2 s") != std::string::npos);
+    // the code card is not in the page of a product without pairing
+    std::string plain = kit::assemblePage(kSample);
+    CHECK(plain.find("pcodev") == std::string::npos);
+}

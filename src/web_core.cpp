@@ -122,6 +122,11 @@ void handlePairingGet() {
         list.push(o);
     }
     j.set("records", list);
+    // code-based pairing: the static code of the device and the state of its pairing window (opened by holding the BOOT button for two seconds)
+    j.set("codeAvailable", sp::Json::boolean(kit::pairing::codeAvailable()));
+    j.set("code", sp::Json::string(kit::pairing::staticCodeGrouped().c_str()));
+    j.set("window", sp::Json::string(kit::pairing::windowState()));
+    j.set("windowLeft", sp::Json::integer((int64_t)kit::pairing::windowSecondsLeft()));
     sendJson(200, j);
 }
 
@@ -141,6 +146,15 @@ void handlePairingRemove() {
 void handlePairingRegenerate() {
     if (!authorized()) return;
     kit::pairing::regenerate();
+    if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
+    sp::Json j = sp::Json::object();
+    j.set("ok", sp::Json::boolean(true));
+    sendJson(200, j);
+}
+
+void handlePairingNewCode() {
+    if (!authorized()) return;
+    kit::pairing::regenerateCode();
     if (kit::hooks().pairingChanged) kit::hooks().pairingChanged();
     sp::Json j = sp::Json::object();
     j.set("ok", sp::Json::boolean(true));
@@ -222,6 +236,7 @@ void begin(const kit::PageParts& page) {
         gServer.on("/api/pairing", HTTP_GET, handlePairingGet);
         gServer.on("/api/pairing/remove", HTTP_POST, handlePairingRemove);
         gServer.on("/api/pairing/regenerate", HTTP_POST, handlePairingRegenerate);
+        gServer.on("/api/pairing/newcode", HTTP_POST, handlePairingNewCode);
     }
     // the probes of the operating systems for a captive portal
     for (const char* path : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html", "/connecttest.txt", "/ncsi.txt", "/redirect",
@@ -236,7 +251,8 @@ void start() { gServer.begin(); }
 void loop() {
     gServer.handleClient();
     if (gRestartAt != 0 && (int32_t)(millis() - gRestartAt) >= 0) ESP.restart();
-    // the BOOT button held for 10 seconds: the settings and the network are erased (the way back when the web password is lost)
+    // the BOOT button held for two seconds opens (or cancels) the pairing window; held for 10 seconds it erases the settings and the network (the way back when the web password is lost)
+    if (gButtonPin >= 0 && gPage.pairing) kit::pairing::buttonState(digitalRead(gButtonPin) == LOW, millis());
     if (gButtonPin >= 0 && digitalRead(gButtonPin) == LOW) {
         if (gButtonSince == 0) gButtonSince = millis();
         if (millis() - gButtonSince > 10000) {
