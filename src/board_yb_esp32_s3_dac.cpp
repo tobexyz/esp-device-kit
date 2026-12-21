@@ -1,3 +1,5 @@
+// Not built when the product defines KIT_NO_AUDIO (a firmware without an audio output, for example the visualizer: board_generic.cpp gives it a board with a button only).
+#ifndef KIT_NO_AUDIO
 // The board YB-ESP32-S3-DAC (https://github.com/yellobyte/YB-ESP32-S3-DAC): ESP32-S3 with a TLV320DAC3101 stereo DAC, a stereo class-D speaker amplifier and a
 // 3.5 mm headphone jack. The DAC is on I2C (address 0x18, SDA GPIO8, SCL GPIO9, reset GPIO21) and gets its clock from the bit clock of the I2S bus (no MCLK needed).
 #include <Arduino.h>
@@ -132,3 +134,4 @@ YbEsp32S3Dac gBoard;
 Board& current() { return gBoard; }
 
 }  // namespace board
+#endif  // !KIT_NO_AUDIO

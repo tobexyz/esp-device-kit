@@ -6,6 +6,7 @@ The parts that the ESP32 firmwares have in common, whatever they do, so that the
 - the **web server** with the shared page (Wi-Fi, system, firmware update, factory reset), the password (HTTP Basic), a little JSON for its own routes (`mini_json`),
 - the **settings store** (NVS: strings and bytes under keys of the product) and the **event log**,
 - the **board** interface (the YB-ESP32-S3-DAC with its TLV320DAC3101) and the **audio output** (I2S, a block every 5 ms, test tone, volume curve).
+  A firmware without audio (the visualizer) defines `-DKIT_NO_AUDIO`: the audio output and the YB board are not built, and `board_generic.cpp` gives it a board with the BOOT button only (GPIO 0, GPIO 9 on the ESP32-C3). The library then needs neither the DAC libraries nor the I2S driver.
 
 ## The layers
 

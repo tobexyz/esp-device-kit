@@ -1,3 +1,5 @@
+// Not built when the product defines KIT_NO_AUDIO (a firmware without an audio output, for example the visualizer: board_generic.cpp gives it a board with a button only).
+#ifndef KIT_NO_AUDIO
 #include "audio_out.h"
 
 #include <driver/i2s_std.h>
@@ -279,3 +281,4 @@ void playTone(int channels) {
 }
 
 }  // namespace audio_out
+#endif  // !KIT_NO_AUDIO
