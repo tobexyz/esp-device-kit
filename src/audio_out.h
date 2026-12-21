@@ -27,6 +27,7 @@ struct Controls {
     board::Output output = board::Output::Headphone;
     int volume = 40;
     bool muted = false;
+    int gainDb = 0;  // extra analog gain of the jack output, 0 to 9 dB (the volume stays 0 to 100)
 };
 void setControls(const Controls& controls);
 

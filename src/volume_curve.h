@@ -7,6 +7,9 @@ namespace kit {
 /// The gain in decibels of a volume in percent (0 or less: -78.3, the lowest step of the DAC).
 double volumeDecibels(int percent);
 
+/// The extra gain of the output driver of the jack (headphone and line out) in decibels, kept to what the driver of the DAC takes: 0 to 9 dB.
+int clampGainDb(int db);
+
 /// The register value (0 to 127) of a volume in percent. 0 percent gives 0.
 int volumeRegister(int percent);
 

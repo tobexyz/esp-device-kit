@@ -10,6 +10,8 @@ double volumeDecibels(int percent) {
     return -45.0 * (1.0 - (double)percent / 100.0);
 }
 
+int clampGainDb(int db) { return db < 0 ? 0 : db > 9 ? 9 : db; }
+
 int volumeRegister(int percent) {
     if (percent <= 0) return 0;
     double db = volumeDecibels(percent);

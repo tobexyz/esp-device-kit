@@ -70,6 +70,10 @@ public:
         volume_ = percent;
         if (ready_) applyVolume();
     }
+    void setGainDb(int db) override {
+        gain_ = kit::clampGainDb(db);
+        if (ready_ && output_ != Output::Speaker) applyGain();
+    }
     void setMuted(bool muted) override {
         muted_ = muted;
         if (ready_) dac_.setDACVolumeControl(muted_, muted_, TLV320_VOL_INDEPENDENT);
@@ -99,6 +103,12 @@ private:
     static const int kReset = 21;
     static const uint8_t kAddress = 0x18;
 
+    /// The gain of the driver of the jack (0 dB is what the DAC starts with); the loudspeaker amplifier has its own gain and is left alone.
+    void applyGain() {
+        dac_.configureHPL_PGA((uint8_t)gain_, true);
+        dac_.configureHPR_PGA((uint8_t)gain_, true);
+    }
+
     void applyVolume() {
         uint8_t reg = (uint8_t)kit::volumeRegister(volume_);
         if (output_ == Output::Speaker) dac_.setSpeakerVolume(reg);
@@ -114,7 +124,8 @@ private:
             dac_.configSpeakerOutput(true, reg);
         } else {
             dac_.configSpeakerOutput(false, 0);
-            dac_.configHeadphoneOutput(true, output_ == Output::Line, reg);
+            dac_.configHeadphoneOutput(true, output_ == Output::Line, reg);  // this puts the gain of the driver back to 0 dB
+            applyGain();
         }
         dac_.setDACVolumeControl(muted_, muted_, TLV320_VOL_INDEPENDENT);
     }
@@ -123,6 +134,7 @@ private:
     bool ready_ = false;
     Output output_ = Output::Headphone;
     int volume_ = 40;
+    int gain_ = 0;
     bool muted_ = false;
     String error_;
 };

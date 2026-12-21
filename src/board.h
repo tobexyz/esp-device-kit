@@ -31,6 +31,8 @@ public:
     /// @param percent 0 to 100
     virtual void setVolume(int percent) = 0;
     virtual void setMuted(bool muted) = 0;
+    /// Extra analog gain of the driver of the jack (headphone and line out), 0 to 9 dB; 0 is the default of the DAC. A board that has no such gain does nothing.
+    virtual void setGainDb(int db) {}
     virtual const char* lastError() const = 0;
     /// Registers and the like for the web page, to find out why there is no sound (empty if the board has nothing to say).
     virtual String diagnostics() { return String(); }

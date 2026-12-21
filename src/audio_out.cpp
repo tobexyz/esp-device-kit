@@ -13,6 +13,7 @@
 
 #include "board.h"
 #include "tone.h"
+#include "volume_curve.h"
 
 namespace audio_out {
 
@@ -38,6 +39,7 @@ uint32_t gAppliedVersion = 0;
 std::atomic<int> gOutput{(int)board::Output::Headphone};
 std::atomic<int> gVolume{40};
 std::atomic<bool> gMuted{false};
+std::atomic<int> gGain{0};
 std::atomic<uint32_t> gControlsVersion{1};
 bool gStarted = false;
 String gError;
@@ -178,6 +180,7 @@ bool startI2s() {
 void applyControls() {
     board::Board& b = board::current();
     Lock dac(gDac);
+    b.setGainDb(gGain.load());  // before the output: setting the output configures the driver, which then takes the gain
     b.setOutput((board::Output)gOutput.load());
     b.setVolume(gVolume.load());
     b.setMuted(gMuted.load());
@@ -220,6 +223,7 @@ void setControls(const Controls& controls) {
     gOutput = (int)controls.output;
     gVolume = controls.volume;
     gMuted = controls.muted;
+    gGain = kit::clampGainDb(controls.gainDb);
     gControlsVersion++;
 }
 

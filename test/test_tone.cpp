@@ -75,3 +75,12 @@ TEST(volume_curve_is_monotonic_and_covers_the_range) {
     CHECK(kit::volumeDecibels(-5) < -78.0);
     CHECK_EQ(kit::volumeRegister(250), 127);
 }
+
+TEST(gain_of_the_output_driver_is_kept_between_zero_and_nine_decibels) {
+    CHECK_EQ(kit::clampGainDb(-3), 0);
+    CHECK_EQ(kit::clampGainDb(0), 0);
+    CHECK_EQ(kit::clampGainDb(6), 6);
+    CHECK_EQ(kit::clampGainDb(9), 9);
+    CHECK_EQ(kit::clampGainDb(10), 9);  // the driver of the DAC takes 0 to 9 dB
+    CHECK_EQ(kit::clampGainDb(1000), 9);
+}
