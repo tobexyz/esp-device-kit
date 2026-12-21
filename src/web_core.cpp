@@ -93,10 +93,16 @@ void handleReset() {
 }
 
 
+std::string gUpdateError;  // why the update failed (what the updater said), empty while it goes well
+
 void handleUpdateDone() {
     if (!authorized()) return;
-    bool done = !Update.hasError();
-    sendJson(done ? 200 : 500, kit::json::Object().boolean("ok", done).dump());
+    if (gUpdateError.empty() && Update.hasError()) gUpdateError = String(Update.errorString()).c_str();
+    bool done = gUpdateError.empty();
+    kit::json::Object o;
+    o.boolean("ok", done);
+    if (!done) o.str("error", gUpdateError);
+    sendJson(done ? 200 : 500, o.dump());
     if (done) restartSoon();
 }
 
@@ -105,12 +111,17 @@ void handleUpdateData() {
     if (!pw.empty() && !gServer.authenticate("admin", pw.c_str())) return;  // the answer of the final handler asks for the password
     HTTPUpload& up = gServer.upload();
     if (up.status == UPLOAD_FILE_START) {
-        Update.begin(UPDATE_SIZE_UNKNOWN);
+        gUpdateError.clear();
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) gUpdateError = String(Update.errorString()).c_str();  // no room for an update, or one is running
     } else if (up.status == UPLOAD_FILE_WRITE) {
-        Update.write(up.buf, up.currentSize);
+        if (gUpdateError.empty() && Update.write(up.buf, up.currentSize) != up.currentSize) {
+            gUpdateError = String(Update.errorString()).c_str();  // the first bytes are not a firmware (wrong file), or the flash cannot be written
+            Update.abort();
+        }
     } else if (up.status == UPLOAD_FILE_END) {
-        Update.end(true);
+        if (gUpdateError.empty() && !Update.end(true)) gUpdateError = String(Update.errorString()).c_str();  // the image is not complete or not for this chip
     } else if (up.status == UPLOAD_FILE_ABORTED) {
+        gUpdateError = "the upload was interrupted";
         Update.abort();
     }
 }

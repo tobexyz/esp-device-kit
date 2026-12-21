@@ -72,3 +72,15 @@ TEST(page_without_extra_parts_has_none) {
     CHECK(page.find("let extra") == std::string::npos);
     CHECK(page.find("pairing") == std::string::npos && page.find("Pairing") == std::string::npos);  // the kit knows nothing of Sendspin
 }
+
+TEST(page_shows_the_reason_when_a_firmware_update_fails) {
+    kit::PageParts parts = {"T", "<button data-t=\"a\" class=\"on\">A</button>", "<section id=\"a\" class=\"on\"></section>", "<div class=\"card\"></div>", "", nullptr, nullptr};
+    std::string page = kit::assemblePage(parts);
+    // the answer of the update route carries "error"; the page shows it instead of only "The update failed"
+    size_t at = page.find("$('upd').onclick");
+    CHECK(at != std::string::npos);
+    std::string handler = page.substr(at, page.find("\n", at) - at);
+    CHECK(handler.find("r.json()") != std::string::npos);
+    CHECK(handler.find(".error") != std::string::npos);
+    CHECK(handler.find("The update failed") != std::string::npos);  // still the text when there is no reason
+}
