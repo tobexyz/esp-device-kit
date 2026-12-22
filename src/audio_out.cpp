@@ -26,6 +26,10 @@ const int kWindow = 24;        // blocks over which the position of the first bl
 
 i2s_chan_handle_t gTx = nullptr;
 SemaphoreHandle_t gIo = nullptr;   // held by the audio task for one block, and by a change of the rate
+// Set while a change of the rate waits for gIo. The audio task has a higher priority and takes gIo again at once after it let it go (the next block starts at the top of the
+// loop, with no point at which it blocks in between), so the waiting task, of a lower priority, did not get it for seconds (2 s and 40 s were seen on the board). The audio task
+// now waits one tick at the top of the loop while this is set.
+std::atomic<int> gRatePending{0};
 SemaphoreHandle_t gDac = nullptr;  // everything that talks to the DAC over I2C
 std::atomic<int> gRate{48000};
 std::atomic<uint32_t> gEpoch{0};  // grows with every restart of the bus: the timeline starts again
@@ -102,6 +106,7 @@ void task(void*) {
     Timeline tl;
     uint32_t epoch = 0;
     for (;;) {
+        while (gRatePending.load() > 0) vTaskDelay(1);  // a change of the rate is waiting for gIo: let it have it
         int request = gToneRequest.exchange(0);
         Lock io(gIo);
         int rate = gRate;
@@ -236,8 +241,10 @@ bool setRate(int rate) {
     if (rate != 44100 && rate != 48000) return false;
     esp_err_t e;
     uint32_t t0 = millis(), tLock, tBus, tDac;
+    gRatePending++;
     {
         Lock io(gIo);  // the audio task is between two blocks
+        gRatePending--;
         tLock = millis();
         i2s_channel_disable(gTx);
         i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(rate);
