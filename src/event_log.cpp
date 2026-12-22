@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <freertos/task.h>
 
 #include <esp_attr.h>
 #include <esp_system.h>
@@ -24,6 +25,7 @@ struct Kept {
     uint32_t magic;
     uint32_t count;
     char lines[kKept][kLen];
+    char watchdog[kLen];  // what ran on each core when the task watchdog fired (written by the handler below)
 };
 RTC_NOINIT_ATTR Kept gKept;
 
@@ -42,11 +44,35 @@ const char* resetName(esp_reset_reason_t r) {
     }
 }
 
+// The functions of FreeRTOS that name the task that runs on a core are called differently in the versions of ESP-IDF (the old name or the new one): both are declared weak here, the one that
+// exists is used.
+extern "C" {
+TaskHandle_t xTaskGetCurrentTaskHandleForCPU(BaseType_t core) __attribute__((weak));
+TaskHandle_t xTaskGetCurrentTaskHandleForCore(BaseType_t core) __attribute__((weak));
+}
+
+TaskHandle_t runningOn(int core) {
+    if (xTaskGetCurrentTaskHandleForCore != nullptr) return xTaskGetCurrentTaskHandleForCore(core);
+    if (xTaskGetCurrentTaskHandleForCPU != nullptr) return xTaskGetCurrentTaskHandleForCPU(core);
+    return nullptr;
+}
+
 void keep(const char* line) {
     gKept.count++;
     strlcpy(gKept.lines[gKept.count % kKept], line, kLen);
 }
 }  // namespace
+
+// Called by the task watchdog when it fires, in the interrupt, before it resets the chip (ESP-IDF declares it weak). The task that was running on each core is the one that did not let the idle
+// task run for 5 seconds (or the idle task itself, when something else keeps it from feeding the watchdog).
+extern "C" void esp_task_wdt_isr_user_handler(void) {
+    char* out = gKept.watchdog;
+    int n = snprintf(out, kLen, "watchdog: ");
+    for (int core = 0; core < 2 && n > 0 && n < kLen - 24; core++) {
+        TaskHandle_t t = runningOn(core);
+        n += snprintf(out + n, kLen - n, "core %d runs %s; ", core, t != nullptr ? pcTaskGetName(t) : "?");
+    }
+}
 
 void begin() {
     gMutex = xSemaphoreCreateMutex();
@@ -58,10 +84,15 @@ void begin() {
         uint32_t from = gKept.count >= (uint32_t)kKept ? gKept.count - kKept + 1 : 1;
         for (uint32_t i = from; i <= gKept.count && n < kKept; i++) strlcpy(before[n++], gKept.lines[i % kKept], kLen);
     }
+    static char watchdog[kLen];
+    watchdog[0] = 0;
+    if (reason == ESP_RST_TASK_WDT && gKept.magic == kMagic) strlcpy(watchdog, gKept.watchdog, kLen);
     gKept.magic = kMagic;
     gKept.count = 0;
     memset(gKept.lines, 0, sizeof(gKept.lines));
+    memset(gKept.watchdog, 0, sizeof(gKept.watchdog));
     add("reset: %s", resetName(reason));
+    if (watchdog[0] != 0) add("%s", watchdog);
     for (int i = 0; i < n; i++) add("was: %s", before[i]);
 }
 
