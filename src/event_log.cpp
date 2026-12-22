@@ -4,6 +4,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
+#include <esp_attr.h>
+#include <esp_system.h>
 #include <stdarg.h>
 
 namespace event_log {
@@ -14,9 +16,54 @@ const int kLen = 120;
 char gBuf[kLines][kLen];
 uint32_t gCount = 0;
 SemaphoreHandle_t gMutex = nullptr;
+
+// The last lines, kept in the RTC memory, which a restart after a crash does not clear: the log of the next run says what happened just before the reset (and why it reset).
+const uint32_t kMagic = 0x4C4F4721;  // "LOG!"
+const int kKept = 8;
+struct Kept {
+    uint32_t magic;
+    uint32_t count;
+    char lines[kKept][kLen];
+};
+RTC_NOINIT_ATTR Kept gKept;
+
+const char* resetName(esp_reset_reason_t r) {
+    switch (r) {
+        case ESP_RST_POWERON: return "power on";
+        case ESP_RST_SW: return "restart by the program";
+        case ESP_RST_PANIC: return "CRASH (exception or abort)";
+        case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+        case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+        case ESP_RST_WDT: return "CRASH (watchdog)";
+        case ESP_RST_BROWNOUT: return "BROWNOUT (the supply voltage fell)";
+        case ESP_RST_DEEPSLEEP: return "deep sleep";
+        case ESP_RST_EXT: return "reset pin";
+        default: return "unknown";
+    }
+}
+
+void keep(const char* line) {
+    gKept.count++;
+    strlcpy(gKept.lines[gKept.count % kKept], line, kLen);
+}
 }  // namespace
 
-void begin() { gMutex = xSemaphoreCreateMutex(); }
+void begin() {
+    gMutex = xSemaphoreCreateMutex();
+    esp_reset_reason_t reason = esp_reset_reason();
+    // copy what the last run logged before it ended (only after a restart: after power on the RTC memory holds anything), then start the record of this run
+    static char before[kKept][kLen];
+    int n = 0;
+    if (reason != ESP_RST_POWERON && gKept.magic == kMagic) {
+        uint32_t from = gKept.count >= (uint32_t)kKept ? gKept.count - kKept + 1 : 1;
+        for (uint32_t i = from; i <= gKept.count && n < kKept; i++) strlcpy(before[n++], gKept.lines[i % kKept], kLen);
+    }
+    gKept.magic = kMagic;
+    gKept.count = 0;
+    memset(gKept.lines, 0, sizeof(gKept.lines));
+    add("reset: %s", resetName(reason));
+    for (int i = 0; i < n; i++) add("was: %s", before[i]);
+}
 
 void add(const char* format, ...) {
     char text[kLen - 14];
@@ -32,6 +79,7 @@ void add(const char* format, ...) {
     xSemaphoreTake(gMutex, portMAX_DELAY);
     strlcpy(gBuf[gCount % kLines], line, kLen);
     gCount++;
+    if (gKept.magic == kMagic) keep(line);
     xSemaphoreGive(gMutex);
 }
 
