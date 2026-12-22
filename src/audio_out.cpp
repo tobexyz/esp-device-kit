@@ -12,6 +12,7 @@
 #include <atomic>
 
 #include "board.h"
+#include "event_log.h"
 #include "tone.h"
 #include "volume_curve.h"
 
@@ -234,8 +235,10 @@ bool setRate(int rate) {
     if (rate == gRate) return true;
     if (rate != 44100 && rate != 48000) return false;
     esp_err_t e;
+    uint32_t t0 = millis(), tLock, tBus, tDac;
     {
         Lock io(gIo);  // the audio task is between two blocks
+        tLock = millis();
         i2s_channel_disable(gTx);
         i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(rate);
         e = i2s_channel_reconfig_std_clock(gTx, &clk);
@@ -246,6 +249,7 @@ bool setRate(int rate) {
         gRate = rate;
         gEpoch++;
         i2s_channel_enable(gTx);
+        tBus = millis();
     }
     delay(50);
     board::Board& b = board::current();
@@ -253,7 +257,14 @@ bool setRate(int rate) {
         Lock dac(gDac);
         b.init(rate);  // the PLL of the DAC is set for the rate
     }
+    tDac = millis();
     applyControls();
+    uint32_t tEnd = millis();
+    // a switch takes about 100 ms; when it does not, the numbers say which step it was (the lock of the audio task, the bus, the DAC over I2C, the controls)
+    if (tEnd - t0 > 500) {
+        event_log::add("audio rate %d: lock %lu ms, bus %lu ms, DAC %lu ms, controls %lu ms", rate, (unsigned long)(tLock - t0), (unsigned long)(tBus - tLock),
+                       (unsigned long)(tDac - tBus), (unsigned long)(tEnd - tDac));
+    }
     return e == ESP_OK;
 }
 
