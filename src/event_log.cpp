@@ -6,6 +6,7 @@
 #include <freertos/task.h>
 
 #include <esp_attr.h>
+#include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <stdarg.h>
 
@@ -26,6 +27,8 @@ struct Kept {
     uint32_t count;
     char lines[kKept][kLen];
     char watchdog[kLen];  // what ran on each core when the task watchdog fired (written by the handler below)
+    char failure[kLen];   // the last allocation that failed, by whom (written by the callback below)
+    uint32_t failures;    // how many failed since the start
 };
 RTC_NOINIT_ATTR Kept gKept;
 
@@ -74,6 +77,13 @@ extern "C" void esp_task_wdt_isr_user_handler(void) {
     }
 }
 
+// Called by the heap whenever an allocation fails, by whatever code asked (ours, the Wi-Fi, the TCP stack, a library): a failed allocation often ends in abort() somewhere else, without a word.
+// It writes into the RTC memory without a lock and without allocating, and the log of the next run says it.
+void failedAlloc(size_t size, uint32_t caps, const char* function) {
+    gKept.failures++;
+    snprintf(gKept.failure, kLen, "alloc failed: %u bytes, caps 0x%x, by %s (%u failed so far)", (unsigned)size, (unsigned)caps, function != nullptr ? function : "?", (unsigned)gKept.failures);
+}
+
 void begin() {
     gMutex = xSemaphoreCreateMutex();
     esp_reset_reason_t reason = esp_reset_reason();
@@ -84,6 +94,9 @@ void begin() {
         uint32_t from = gKept.count >= (uint32_t)kKept ? gKept.count - kKept + 1 : 1;
         for (uint32_t i = from; i <= gKept.count && n < kKept; i++) strlcpy(before[n++], gKept.lines[i % kKept], kLen);
     }
+    static char failure[kLen];
+    failure[0] = 0;
+    if (reason != ESP_RST_POWERON && gKept.magic == kMagic && gKept.failure[0] != 0) strlcpy(failure, gKept.failure, kLen);
     static char watchdog[kLen];
     watchdog[0] = 0;
     if (reason == ESP_RST_TASK_WDT && gKept.magic == kMagic) strlcpy(watchdog, gKept.watchdog, kLen);
@@ -91,7 +104,11 @@ void begin() {
     gKept.count = 0;
     memset(gKept.lines, 0, sizeof(gKept.lines));
     memset(gKept.watchdog, 0, sizeof(gKept.watchdog));
+    memset(gKept.failure, 0, sizeof(gKept.failure));
+    gKept.failures = 0;
+    heap_caps_register_failed_alloc_callback(failedAlloc);
     add("reset: %s", resetName(reason));
+    if (failure[0] != 0) add("%s", failure);
     if (watchdog[0] != 0) add("%s", watchdog);
     for (int i = 0; i < n; i++) add("was: %s", before[i]);
 }
